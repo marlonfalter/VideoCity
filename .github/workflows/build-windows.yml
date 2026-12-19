@@ -1,0 +1,77 @@
+name: VideoCity Windows Build (Audacity 3.7.9 Basis)
+
+# Schritt 1: unveraendertes Audacity 3.7.9 als Windows-x64-Release bauen,
+# um den Bauweg zu beweisen. Erst danach Video einbauen.
+# Diese Datei gehoert in den Fork von audacity/audacity (Tag Audacity-3.7.9),
+# Pfad: .github/workflows/build-windows.yml
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ videocity ]
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build Windows x64 Release
+    runs-on: windows-2022
+    timeout-minutes: 180
+    steps:
+      - name: Quellcode auschecken
+        uses: actions/checkout@v4
+        with:
+          repository: audacity/audacity
+          ref: Audacity-3.7.9
+          fetch-depth: 0
+
+      - name: Python einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Conan 2 installieren
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "conan>=2.0,<3.0"
+          conan --version
+          cmake --version
+
+      - name: Conan-Cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.conan2
+          key: conan-windows-${{ hashFiles('conanfile.py', 'conanfile.txt') }}
+          restore-keys: |
+            conan-windows-
+
+      - name: Konfigurieren (Preset win-release, Visual Studio 2022, x64)
+        shell: pwsh
+        run: cmake --preset win-release
+
+      - name: Bauen (Release)
+        shell: pwsh
+        run: cmake --build --preset win-release --config Release --parallel
+
+      - name: Ergebnis einsammeln
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Recurse -Filter Audacity.exe -Path build -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) {
+            $exe = Get-ChildItem -Recurse -Filter Audacity.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          }
+          if (-not $exe) { throw "Audacity.exe wurde im Build nicht gefunden." }
+          Write-Host "Gefunden: $($exe.FullName) ($($exe.Length) Bytes)"
+          New-Item -ItemType Directory -Force -Path artifact | Out-Null
+          Copy-Item -Recurse -Force (Join-Path $exe.DirectoryName '*') artifact/
+          Get-FileHash (Join-Path artifact $exe.Name) -Algorithm SHA256 | Format-List
+
+      - name: Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: VideoCity-Audacity379-Windows-x64-Release
+          path: artifact/
+          if-no-files-found: error
+          retention-days: 14
