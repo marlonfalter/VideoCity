@@ -1,0 +1,13 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 2f8e609..d20e00e 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -43,6 +43,8 @@ elseif(  AUDACITY_BUILD_LEVEL EQUAL 1 )
+ else()
+    set( AUDACITY_SUFFIX "" )
+ endif()
++# VideoCity fork marker: version shows as 3.7.9-VideoCity
++set( AUDACITY_SUFFIX "-VideoCity" )
+ 
+ # Don't allow in-source builds...no real reason, just
+ # keeping those source trees nice and tidy.  :-)
